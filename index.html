@@ -78,7 +78,7 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap hd"><h1>ระบบจองแผ่นป้าย</h1><div class="hr"><span id="mode" class="chip"></span><button class="btn" id="admBtn">ผู้ดูแล</button></div></div></header>
+<header class="top"><div class="wrap hd"><h1>จองแผ่นป้ายสถานการณ์</h1><div class="hr"><span id="mode" class="chip"></span><button class="btn" id="admBtn">ผู้ดูแล</button></div></div></header>
 <main class="wrap">
   <div class="stats">
     <div class="s"><span>แผ่นป้ายทั้งหมด</span><b id="nTot">0</b></div>
@@ -89,7 +89,7 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button></div>
-    <label>ใส่ข้อความหลายแผ่นพร้อมกัน (1 บรรทัด = 1 แผ่น เริ่มที่หมายเลข 001 และจะแทนที่ข้อความเดิมทั้งหมด)<textarea id="bulk" rows="4"></textarea></label>
+    <label>ใส่ข้อความหลายแผ่นพร้อมกัน (1 บรรทัด = 1 แผ่น เริ่มที่หมายเลข 1 และจะแทนที่ข้อความเดิมทั้งหมด)<textarea id="bulk" rows="4"></textarea></label>
     <div class="row"><button class="btn go" id="bulkBtn">นำเข้าข้อความ</button><button class="btn warn" id="resetAll">ล้างการจองทั้งหมด</button><button class="btn" id="logout">ออกจากโหมดผู้ดูแล</button></div>
     <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อแก้ข้อความเฉพาะแผ่น หรือยกเลิกการจอง</div>
   </section>
