@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ระบบจองแผ่นป้าย</title>
+<title>จองสถานการณ์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <!--
@@ -78,14 +78,14 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap hd"><h1>ระบบจองแผ่นป้าย</h1><div class="hr"><span id="mode" class="chip"></span><button class="btn" id="admBtn">ผู้ดูแล</button></div></div></header>
+<header class="top"><div class="wrap hd"><h1>จองสถานการณ์</h1><div class="hr"><span id="mode" class="chip"></span><button class="btn" id="admBtn">ผู้ดูแล</button></div></div></header>
 <main class="wrap">
   <div class="stats">
     <div class="s"><span>แผ่นป้ายทั้งหมด</span><b id="nTot">0</b></div>
     <div class="s r"><span>จองแล้ว</span><b id="nBk">0</b></div>
     <div class="s g"><span>ยังว่าง</span><b id="nOk">0</b></div>
   </div>
-  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
+  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีชมพู = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button></div>
