@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ระบบจองแผ่นป้าย</title>
+<title>จองแผ่นป้ายสถานการณ์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <!--
@@ -82,8 +82,8 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 <main class="wrap">
   <div class="stats">
     <div class="s"><span>แผ่นป้ายทั้งหมด</span><b id="nTot">0</b></div>
-    <div class="s r"><span>จองแล้ว</span><b id="nBk">0</b></div>
-    <div class="s g"><span>ยังว่าง</span><b id="nOk">0</b></div>
+    <div class="s r"><span>มีคนจองแล้วจ้า</span><b id="nBk">0</b></div>
+    <div class="s g"><span>ว่างอยู่นะ</span><b id="nOk">0</b></div>
   </div>
   <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
   <section id="adm" class="card" hidden>
@@ -101,10 +101,10 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 const CFG={
   firebaseUrl:'https://my-html-site-7bd01-default-rtdb.asia-southeast1.firebasedatabase.app/',
   adminPassword:'FLUK4328',
-  defaultCount:30,         // จำนวนแผ่นป้ายเริ่มต้น
+  defaultCount:20,         // จำนวนแผ่นป้ายเริ่มต้น
   maxWords:200,            // ข้อความบนแผ่นป้ายสูงสุดกี่คำ
   previewChars:30,         // จำนวนตัวอักษรที่แสดงบนหน้าป้าย
-  poll:3000                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
+  poll:1000                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
 };
 const base=CFG.firebaseUrl.trim().replace(/\/+$/,''),rem=!!base,KEY='plate-booking-v1';
 const $=s=>document.querySelector(s);
