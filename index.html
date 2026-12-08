@@ -100,11 +100,11 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 <script>
 const CFG={
   firebaseUrl:'https://my-html-site-7bd01-default-rtdb.asia-southeast1.firebasedatabase.app/',
-  adminPassword:'admin1234',
+  adminPassword:'FLUK1234',
   defaultCount:10,         // จำนวนแผ่นป้ายเริ่มต้น
   maxWords:200,            // ข้อความบนแผ่นป้ายสูงสุดกี่คำ
   previewChars:30,         // จำนวนตัวอักษรที่แสดงบนหน้าป้าย
-  poll:3000                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
+  poll:500                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
 };
 const base=CFG.firebaseUrl.trim().replace(/\/+$/,''),rem=!!base,KEY='plate-booking-v1';
 const $=s=>document.querySelector(s);
