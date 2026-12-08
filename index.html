@@ -131,7 +131,7 @@ const api={
 let S=norm(null),sig='',cur=null,pop=null,busy=0,isAdmin=sessionStorage.getItem('pb-admin')==='1',tt;
 const dlg=$('#dlg');
 const setS=d=>{S=d;sig=JSON.stringify(d)};
-const pad=id=>String(id)=>String(id).padStart(Math.max(2,String(S.count).length),'0');
+const pad=id=>String(id)=>String(id).padStart(Math.max(3,String(S.count).length),'0');
 const clip=t=>{t=(t||'').split('\n')[0];return t.length>CFG.previewChars?t.slice(0,CFG.previewChars)+'…':t};
 function toast(m,t){const e=$('#toast');e.textContent=m;e.className='show '+(t||'');clearTimeout(tt);tt=setTimeout(()=>e.className='',3200)}
 function num(s,v){const e=$(s);if(e.textContent!=v){e.textContent=v;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
