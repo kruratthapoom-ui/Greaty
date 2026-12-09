@@ -85,7 +85,7 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
     <div class="s r"><span>จองแล้ว</span><b id="nBk">0</b></div>
     <div class="s g"><span>ยังว่าง</span><b id="nOk">0</b></div>
   </div>
-  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีชมพู = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
+  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button></div>
@@ -104,7 +104,7 @@ const CFG={
   defaultCount:10,         // จำนวนแผ่นป้ายเริ่มต้น
   maxWords:200,            // ข้อความบนแผ่นป้ายสูงสุดกี่คำ
   previewChars:30,         // จำนวนตัวอักษรที่แสดงบนหน้าป้าย
-  poll:500                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
+  poll:400                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
 };
 const base=CFG.firebaseUrl.trim().replace(/\/+$/,''),rem=!!base,KEY='plate-booking-v1';
 const $=s=>document.querySelector(s);
