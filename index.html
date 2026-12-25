@@ -9,8 +9,8 @@
 <!--
 วิธีให้ผู้ใช้หลายเครื่องเห็นสถานะการจองตรงกัน (ใช้ Firebase Realtime Database ฟรี)
 1) สร้างโปรเจกต์ที่ console.firebase.google.com > Build > Realtime Database > Create database
-2) แท็บ Rules วางโค้ดนี้แล้ว Publish (ฝั่งเซิร์ฟเวอร์จะไม่ยอมให้เขียนทับแผ่นป้ายที่ถูกจองแล้ว):
-{"rules":{"plate-booking":{".read":true,"count":{".write":true},"msgs":{".write":true},"bk":{"$id":{".write":"!data.exists() || !newData.exists()"}}}}}
+2) แท็บ Rules วางโค้ดนี้แล้ว Publish:
+{"rules":{"plate-booking":{".read":true,"count":{".write":true},"titles":{".write":true},"msgs":{".write":true},"bk":{".write":true}}}}
 3) คัดลอก URL ของฐานข้อมูล (เช่น https://xxx-default-rtdb.firebaseio.com) ไปใส่ firebaseUrl ในส่วน CFG ด้านล่าง
 ถ้าไม่ตั้งค่า ระบบจะเก็บข้อมูลในเบราว์เซอร์เครื่องนี้เท่านั้น (localStorage)
 -->
@@ -52,7 +52,7 @@ input,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);bord
 .plate:active{transform:scale(.94)}
 .plate.ok{background:var(--ok)}.plate.bk{background:var(--bk)}
 .plate b{font-size:28px;letter-spacing:2px;line-height:1.1}
-.plate .st{font-size:13px;font-weight:600;background:#00000033;border-radius:99px;padding:1px 12px}
+.plate .st{font-size:13px;font-weight:600;background:#00000033;border-radius:99px;padding:2px 10px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .plate small{font-size:12px;opacity:.92;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pop{animation:pop .5s}
 @keyframes pop{0%{transform:scale(.78)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
@@ -85,13 +85,13 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
     <div class="s r"><span>จองแล้ว</span><b id="nBk">0</b></div>
     <div class="s g"><span>ยังว่าง</span><b id="nOk">0</b></div>
   </div>
-  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
+  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ยังไม่ถูกจอง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button><button class="btn warn" id="delLast">ลบป้ายสุดท้าย</button></div>
     <label>ใส่ข้อความหลายแผ่นพร้อมกัน (1 บรรทัด = 1 แผ่น เริ่มที่หมายเลข 001 และจะแทนที่ข้อความเดิมทั้งหมด)<textarea id="bulk" rows="4"></textarea></label>
     <div class="row"><button class="btn go" id="bulkBtn">นำเข้าข้อความ</button><button class="btn warn" id="resetAll">ล้างการจองทั้งหมด</button><button class="btn" id="logout">ออกจากโหมดผู้ดูแล</button></div>
-    <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อแก้ข้อความเฉพาะแผ่น ยกเลิกการจอง หรือลบป้ายสถานการณ์</div>
+    <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อใส่ชื่อสถานการณ์ แก้ข้อความเฉพาะแผ่น ยกเลิกการจอง หรือลบป้ายสถานการณ์</div>
   </section>
   <div id="grid" class="grid"></div>
 </main>
@@ -104,14 +104,14 @@ const CFG={
   defaultCount:10,         // จำนวนแผ่นป้ายเริ่มต้น
   maxWords:200,            // ข้อความบนแผ่นป้ายสูงสุดกี่คำ
   previewChars:30,         // จำนวนตัวอักษรที่แสดงบนหน้าป้าย
-  poll:400                // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
+  poll:400                 // ตรวจสอบสถานะใหม่ทุกกี่มิลลิวินาที
 };
 const base=CFG.firebaseUrl.trim().replace(/\/+$/,''),rem=!!base,KEY='plate-booking-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'word'}):null;
 const words=t=>seg?[...seg.segment(t)].filter(x=>x.isWordLike).length:(t.trim()?t.trim().split(/\s+/).length:0);
-const norm=d=>{d=d&&typeof d==='object'?d:{};return{count:+d.count>0?+d.count:CFG.defaultCount,msgs:Object.assign({},d.msgs),bk:Object.assign({},d.bk)}};
+const norm=d=>{d=d&&typeof d==='object'?d:{};return{count:+d.count>0?+d.count:CFG.defaultCount,titles:Object.assign({},d.titles),msgs:Object.assign({},d.msgs),bk:Object.assign({},d.bk)}};
 const lget=()=>{try{return norm(JSON.parse(localStorage.getItem(KEY)))}catch{return norm(null)}};
 const lset=d=>localStorage.setItem(KEY,JSON.stringify(d));
 const j=(p,m,b)=>fetch(base+'/plate-booking'+p+'.json',{method:m||'GET',body:b===undefined?undefined:JSON.stringify(b),cache:'no-store'});
@@ -123,34 +123,51 @@ const api={
     r=await j('/bk/'+id,'PUT',{by,at:Date.now()});
     if(r.ok)return true;if(r.status===401||r.status===403)return false;throw 0},
   async setCount(n){if(!rem){const d=lget();d.count=n;lset(d)}else if(!(await j('/count','PUT',n)).ok)throw 0},
+  async setTitle(id,t){if(!rem){const d=lget();t?d.titles[id]=t:delete d.titles[id];lset(d)}else if(!(await j('/titles/'+id,t?'PUT':'DELETE',t||undefined)).ok)throw 0},
   async setMsg(id,t){if(!rem){const d=lget();t?d.msgs[id]=t:delete d.msgs[id];lset(d)}else if(!(await j('/msgs/'+id,t?'PUT':'DELETE',t||undefined)).ok)throw 0},
+  async setPlate(id,title,msg){
+    if(!rem){
+      const d=lget();
+      title?d.titles[id]=title:delete d.titles[id];
+      msg?d.msgs[id]=msg:delete d.msgs[id];
+      lset(d);
+      return;
+    }
+    const [rT,rM]=await Promise.all([
+      j('/titles/'+id,title?'PUT':'DELETE',title||undefined),
+      j('/msgs/'+id,msg?'PUT':'DELETE',msg||undefined)
+    ]);
+    if(!rT.ok||!rM.ok)throw 0;
+  },
   async setMsgs(o){if(!rem){const d=lget();d.msgs=o;lset(d)}else if(!(await j('/msgs','PUT',o)).ok)throw 0},
   async unbook(id){if(!rem){const d=lget();delete d.bk[id];lset(d)}else if(!(await j('/bk/'+id,'DELETE')).ok)throw 0},
   async deletePlate(id){
     const d=await api.load();
     const nextCount=Math.max(1,d.count-1);
-    const nextMsgs={},nextBk={};
+    const nextTitles={},nextMsgs={},nextBk={};
     let idx=1;
     for(let i=1;i<=d.count;i++){
       if(i===id)continue;
+      if(d.titles[i])nextTitles[idx]=d.titles[i];
       if(d.msgs[i])nextMsgs[idx]=d.msgs[i];
       if(d.bk[i])nextBk[idx]=d.bk[i];
       idx++;
     }
     if(!rem){
-      lset({count:d.count===1?1:nextCount,msgs:d.count===1?{}:nextMsgs,bk:d.count===1?{}:nextBk});
+      lset({count:d.count===1?1:nextCount,titles:d.count===1?{}:nextTitles,msgs:d.count===1?{}:nextMsgs,bk:d.count===1?{}:nextBk});
       return;
     }
     if(d.count===1){
-      await Promise.all([api.setCount(1),api.setMsgs({}),j('/bk','PUT',{})]);
+      await Promise.all([api.setCount(1),j('/titles','PUT',{}),api.setMsgs({}),j('/bk','PUT',{})]);
       return;
     }
-    const [rCount,rMsgs,rBk]=await Promise.all([
+    const [rCount,rTitles,rMsgs,rBk]=await Promise.all([
       j('/count','PUT',nextCount),
+      j('/titles','PUT',nextTitles),
       j('/msgs','PUT',nextMsgs),
       j('/bk','PUT',nextBk)
     ]);
-    if(!rCount.ok||!rMsgs.ok||!rBk.ok)throw 0;
+    if(!rCount.ok||!rTitles.ok||!rMsgs.ok||!rBk.ok)throw 0;
   },
   async resetAll(){if(!rem){const d=lget();d.bk={};lset(d)}else{const d=await api.load();await Promise.all(Object.keys(d.bk).filter(k=>d.bk[k]).map(k=>api.unbook(k)))}}
 };
@@ -165,7 +182,9 @@ function render(){
   let b=0,h='';
   for(let i=1;i<=S.count;i++){
     const k=S.bk[i];if(k)b++;
-    h+=`<button class="plate ${k?'bk':'ok'}" data-id="${i}"><b>${pad(i)}</b><span class="st">${k?'จองแล้ว':'ว่าง'}</span><small>${esc(clip(S.msgs[i]))}</small></button>`;
+    const title=S.titles[i]||'';
+    const label=k?'จองแล้ว':(title||'ใส่ชื่อสถานการณ์');
+    h+=`<button class="plate ${k?'bk':'ok'}" data-id="${i}"><b>${pad(i)}</b><span class="st">${esc(label)}</span><small>${esc(clip(S.msgs[i]))}</small></button>`;
   }
   $('#grid').innerHTML=h;
   num('#nTot',S.count);num('#nBk',b);num('#nOk',S.count-b);
@@ -175,13 +194,15 @@ function render(){
 }
 function put(h){dlg.innerHTML='<div class="in">'+h+'</div>';if(!dlg.open)dlg.showModal()}
 function drawModal(){
-  const id=cur,k=S.bk[id],m=S.msgs[id]||'';
-  let h=`<div class="mh"><h2>แผ่นป้ายหมายเลข ${pad(id)}</h2><span class="badge ${k?'bk':'ok'}">${k?'จองแล้ว':'ว่าง'}</span></div>
+  const id=cur,k=S.bk[id],t=S.titles[id]||'',m=S.msgs[id]||'';
+  const badgeText=k?'จองแล้ว':(t||'ยังไม่ระบุชื่อ');
+  let h=`<div class="mh"><h2>แผ่นป้ายหมายเลข ${pad(id)}</h2><span class="badge ${k?'bk':'ok'}">${esc(badgeText)}</span></div>
+  ${t?`<p style="margin:10px 0 6px;font-weight:700">${esc(t)}</p>`:''}
   <p class="full">${m?esc(m):'<i>ยังไม่มีข้อความบนแผ่นป้ายนี้</i>'}</p>`;
   if(k)h+=`<p class="note">จองแล้ว${k.by?' โดย '+esc(k.by):''} เมื่อ ${new Date(k.at).toLocaleString('th-TH')}<br>แผ่นป้ายนี้ไม่สามารถจองซ้ำได้</p>`;
   else h+=`<label>ชื่อผู้จอง (ไม่บังคับ)<input id="who" maxlength="40" value="${esc(localStorage.getItem('pb-who')||'')}"></label>`;
   h+=`<div class="acts"><button class="btn" data-a="close">ปิด</button>${k?'':'<button class="btn go" data-a="book">จองแผ่นป้ายนี้</button>'}</div>`;
-  if(isAdmin)h+=`<hr><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึกข้อความ</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':''}<button class="btn warn" data-a="delPlate">ลบป้ายสถานการณ์</button></div>`;
+  if(isAdmin)h+=`<hr><label>ชื่อสถานการณ์ (แสดงบนหน้าป้าย)<input id="stTitle" maxlength="60" placeholder="เช่น สถานการณ์ที่ 1: ลูกค้าไม่พอใจ" value="${esc(t)}"></label><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึก</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':''}<button class="btn warn" data-a="delPlate">ลบป้ายสถานการณ์</button></div>`;
   put(h);if(isAdmin)updCnt();
 }
 function updCnt(){const w=words($('#msg').value),c=$('#wc');c.textContent=`${w} / ${CFG.maxWords} คำ`;c.className='cnt'+(w>CFG.maxWords?' over':'')}
@@ -189,7 +210,7 @@ function openLogin(){cur=null;put(`<h2>เข้าสู่โหมดผู�
 async function book(id){
   const by=($('#who')?.value||'').trim();localStorage.setItem('pb-who',by);
   dlg.close();busy++;
-  S.bk[id]={by,at:Date.now()};pop=id;render(); // เปลี่ยนสถานะทันที แล้วตรวจสอบกับข้อมูลจริง
+  S.bk[id]={by,at:Date.now()};pop=id;render();
   try{
     const ok=await api.book(id,by);
     setS(await api.load());
@@ -203,9 +224,10 @@ async function run(fn,msg){
   busy--;render();
 }
 function save(id){
+  const title=$('#stTitle').value.trim();
   const t=$('#msg').value.trim(),w=words(t);
   if(w>CFG.maxWords){$('#wc').textContent=`ข้อความยาว ${w} คำ เกิน ${CFG.maxWords} คำ กรุณาตัดข้อความ`;return}
-  run(()=>api.setMsg(id,t),`บันทึกข้อความแผ่นป้ายหมายเลข ${pad(id)} แล้ว`);
+  run(()=>api.setPlate(id,title,t),`บันทึกข้อมูลแผ่นป้ายหมายเลข ${pad(id)} แล้ว`);
 }
 $('#grid').onclick=e=>{const p=e.target.closest('.plate');if(p){cur=+p.dataset.id;drawModal()}};
 dlg.onclick=e=>{
@@ -262,7 +284,7 @@ async function refresh(){
     $('#mode').classList.remove('err');
     if(s===sig||busy)return;
     const old=S;setS(d);render();
-    if(dlg.open&&cur&&(JSON.stringify(old.bk[cur])!==JSON.stringify(d.bk[cur])||old.msgs[cur]!==d.msgs[cur]))drawModal();
+    if(dlg.open&&cur&&(JSON.stringify(old.bk[cur])!==JSON.stringify(d.bk[cur])||old.msgs[cur]!==d.msgs[cur]||old.titles[cur]!==d.titles[cur]))drawModal();
   }catch{$('#mode').classList.add('err')}
 }
 $('#mode').textContent=rem?'🌐 ออนไลน์ · ใช้ร่วมกันหลายเครื่อง':'💾 เก็บในเครื่องนี้ (ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์)';
