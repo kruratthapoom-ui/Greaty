@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>จองสถานการณ์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
 :root{--bg:#eef2f6;--card:#fff;--tx:#0f172a;--mu:#64748b;--bd:#dbe3ec;--ok:#16a34a;--bk:#dc2626;--ac:#1d4ed8}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--tx:#e5e9f0;--mu:#94a3b8;--bd:#25314a;--ok:#22c55e;--bk:#ef4444;--ac:#3b82f6}}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
+html,body{margin:0;font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--tx);line-height:1.5;touch-action:pan-y;-webkit-text-size-adjust:100%}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
 .top{background:#0f2a5c;color:#fff}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0;flex-wrap:wrap}
@@ -26,7 +26,7 @@ h1{margin:0;font-size:26px}
 .hr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .chip{font-size:12px;background:#ffffff26;padding:4px 12px;border-radius:99px}
 .chip.err{background:#dc2626}
-.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 16px;cursor:pointer;transition:transform .1s,opacity .15s}
+.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 16px;cursor:pointer;touch-action:manipulation;transition:transform .1s,opacity .15s}
 .btn:hover{opacity:.85}.btn:active{transform:scale(.96)}
 .top .btn{background:#ffffff22;color:#fff;border-color:#ffffff55}
 .btn.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
@@ -44,10 +44,10 @@ h1{margin:0;font-size:26px}
 .card h3{margin:0 0 10px}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 label{display:block;font-size:14px;color:var(--mu);margin-top:10px}
-input,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px;margin-top:4px}
+input,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px;margin-top:4px;touch-action:manipulation}
 .row label{margin:0;flex:1;min-width:160px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding-bottom:40px}
-.plate{font:inherit;color:#fff;border:0;border-radius:12px;padding:12px 8px;min-height:106px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;box-shadow:inset 0 0 0 3px #ffffff59,0 2px 6px #0003;transition:transform .15s,box-shadow .15s}
+.plate{font:inherit;color:#fff;border:0;border-radius:12px;padding:12px 8px;min-height:106px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;touch-action:manipulation;box-shadow:inset 0 0 0 3px #ffffff59,0 2px 6px #0003;transition:transform .15s,box-shadow .15s}
 .plate:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 3px #ffffff59,0 8px 18px #0004}
 .plate:active{transform:scale(.94)}
 .plate.ok{background:var(--ok)}.plate.bk{background:var(--bk)}
@@ -64,7 +64,7 @@ dialog::backdrop{background:#0f172a99}
 .mh h2,.in h2{margin:0;font-size:20px}
 .badge{color:#fff;font-size:13px;font-weight:600;border-radius:99px;padding:2px 12px}
 .badge.ok{background:var(--ok)}.badge.bk{background:var(--bk)}
-.full{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:12px;max-height:40vh;overflow:auto}
+.full{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:12px;max-height:40vh;overflow:auto;touch-action:pan-y}
 .note{font-size:14px;color:var(--mu)}
 .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
 .er,.over{color:var(--bk);font-size:14px;min-height:1.2em;margin:6px 0 0}
@@ -291,6 +291,15 @@ $('#mode').textContent=rem?'🌐 ออนไลน์ · ใช้ร่วม�
 $('#mode').title=rem?'ข้อมูลถูกเก็บบน Firebase':'ตั้งค่า firebaseUrl เพื่อให้ผู้ใช้เครื่องอื่นเห็นสถานะการจองด้วย';
 refresh();setInterval(refresh,CFG.poll);
 addEventListener('storage',refresh);addEventListener('focus',refresh);
+addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
+let lastTap=0;
+addEventListener('touchend',e=>{
+  if(e.touches.length>1)return;
+  const now=Date.now();
+  if(now-lastTap<300&&!e.target.closest('input,textarea'))e.preventDefault();
+  lastTap=now;
+},{passive:false});
 </script>
 </body>
 </html>
