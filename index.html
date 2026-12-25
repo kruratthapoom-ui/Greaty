@@ -88,10 +88,10 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
   <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ว่าง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
-    <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button></div>
+    <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button><button class="btn warn" id="delLast">ลบป้ายสุดท้าย</button></div>
     <label>ใส่ข้อความหลายแผ่นพร้อมกัน (1 บรรทัด = 1 แผ่น เริ่มที่หมายเลข 001 และจะแทนที่ข้อความเดิมทั้งหมด)<textarea id="bulk" rows="4"></textarea></label>
     <div class="row"><button class="btn go" id="bulkBtn">นำเข้าข้อความ</button><button class="btn warn" id="resetAll">ล้างการจองทั้งหมด</button><button class="btn" id="logout">ออกจากโหมดผู้ดูแล</button></div>
-    <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อแก้ข้อความเฉพาะแผ่น หรือยกเลิกการจอง</div>
+    <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อแก้ข้อความเฉพาะแผ่น ยกเลิกการจอง หรือลบป้ายสถานการณ์</div>
   </section>
   <div id="grid" class="grid"></div>
 </main>
@@ -126,6 +126,32 @@ const api={
   async setMsg(id,t){if(!rem){const d=lget();t?d.msgs[id]=t:delete d.msgs[id];lset(d)}else if(!(await j('/msgs/'+id,t?'PUT':'DELETE',t||undefined)).ok)throw 0},
   async setMsgs(o){if(!rem){const d=lget();d.msgs=o;lset(d)}else if(!(await j('/msgs','PUT',o)).ok)throw 0},
   async unbook(id){if(!rem){const d=lget();delete d.bk[id];lset(d)}else if(!(await j('/bk/'+id,'DELETE')).ok)throw 0},
+  async deletePlate(id){
+    const d=await api.load();
+    const nextCount=Math.max(1,d.count-1);
+    const nextMsgs={},nextBk={};
+    let idx=1;
+    for(let i=1;i<=d.count;i++){
+      if(i===id)continue;
+      if(d.msgs[i])nextMsgs[idx]=d.msgs[i];
+      if(d.bk[i])nextBk[idx]=d.bk[i];
+      idx++;
+    }
+    if(!rem){
+      lset({count:d.count===1?1:nextCount,msgs:d.count===1?{}:nextMsgs,bk:d.count===1?{}:nextBk});
+      return;
+    }
+    if(d.count===1){
+      await Promise.all([api.setCount(1),api.setMsgs({}),j('/bk','PUT',{})]);
+      return;
+    }
+    const [rCount,rMsgs,rBk]=await Promise.all([
+      j('/count','PUT',nextCount),
+      j('/msgs','PUT',nextMsgs),
+      j('/bk','PUT',nextBk)
+    ]);
+    if(!rCount.ok||!rMsgs.ok||!rBk.ok)throw 0;
+  },
   async resetAll(){if(!rem){const d=lget();d.bk={};lset(d)}else{const d=await api.load();await Promise.all(Object.keys(d.bk).filter(k=>d.bk[k]).map(k=>api.unbook(k)))}}
 };
 let S=norm(null),sig='',cur=null,pop=null,busy=0,isAdmin=sessionStorage.getItem('pb-admin')==='1',tt;
@@ -155,7 +181,7 @@ function drawModal(){
   if(k)h+=`<p class="note">จองแล้ว${k.by?' โดย '+esc(k.by):''} เมื่อ ${new Date(k.at).toLocaleString('th-TH')}<br>แผ่นป้ายนี้ไม่สามารถจองซ้ำได้</p>`;
   else h+=`<label>ชื่อผู้จอง (ไม่บังคับ)<input id="who" maxlength="40" value="${esc(localStorage.getItem('pb-who')||'')}"></label>`;
   h+=`<div class="acts"><button class="btn" data-a="close">ปิด</button>${k?'':'<button class="btn go" data-a="book">จองแผ่นป้ายนี้</button>'}</div>`;
-  if(isAdmin)h+=`<hr><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึกข้อความ</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':''}</div>`;
+  if(isAdmin)h+=`<hr><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึกข้อความ</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':''}<button class="btn warn" data-a="delPlate">ลบป้ายสถานการณ์</button></div>`;
   put(h);if(isAdmin)updCnt();
 }
 function updCnt(){const w=words($('#msg').value),c=$('#wc');c.textContent=`${w} / ${CFG.maxWords} คำ`;c.className='cnt'+(w>CFG.maxWords?' over':'')}
@@ -189,6 +215,12 @@ dlg.onclick=e=>{
   else if(a==='book')book(id);
   else if(a==='save')save(id);
   else if(a==='unbook'){if(confirm(`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)}?`))run(()=>api.unbook(id),`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)} แล้ว`)}
+  else if(a==='delPlate'){
+    const msg=S.count===1
+      ?`ลบเนื้อหาและการจองของแผ่นป้ายหมายเลข ${pad(id)} (เหลือป้ายสุดท้าย 1 ใบ)?`
+      :`ลบป้ายสถานการณ์หมายเลข ${pad(id)} และจัดลำดับแผ่นป้ายที่เหลือใหม่?`;
+    if(confirm(msg))run(()=>api.deletePlate(id),`ลบป้ายสถานการณ์หมายเลข ${pad(id)} แล้ว`);
+  }
   else if(a==='login'){
     if($('#pw').value===CFG.adminPassword){isAdmin=true;sessionStorage.setItem('pb-admin','1');dlg.close();render();toast('เข้าสู่โหมดผู้ดูแลแล้ว')}
     else $('#er').textContent='รหัสผ่านไม่ถูกต้อง';
@@ -205,6 +237,12 @@ $('#applyCnt').onclick=()=>{
   const lost=Object.keys(S.bk).filter(k=>S.bk[k]&&+k>n);
   if(lost.length&&!confirm(`การลดจำนวนจะลบแผ่นป้ายที่ถูกจองไว้ ${lost.length} แผ่น ต้องการดำเนินการต่อหรือไม่?`))return;
   run(async()=>{await api.setCount(n);for(const k of lost)await api.unbook(k)},`ตั้งค่าเป็น ${n} แผ่นป้ายแล้ว`);
+};
+$('#delLast').onclick=()=>{
+  if(S.count<=1)return toast('ต้องมีแผ่นป้ายอย่างน้อย 1 แผ่น','err');
+  const id=S.count;
+  if(!confirm(`ลบป้ายสถานการณ์สุดท้าย (หมายเลข ${pad(id)})?`))return;
+  run(()=>api.deletePlate(id),`ลบป้ายหมายเลข ${pad(id)} แล้ว`);
 };
 $('#bulkBtn').onclick=()=>{
   const L=$('#bulk').value.split('\n').map(s=>s.trim());while(L.length&&!L[L.length-1])L.pop();
