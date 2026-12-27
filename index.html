@@ -73,11 +73,13 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:#0f172a;color:#fff;padding:12px 20px;border-radius:12px;border-left:6px solid var(--ok);transition:.3s;z-index:99;max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.err{border-left-color:var(--bk)}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:90}
 @media(max-width:520px){h1{font-size:22px}.s{padding:10px}.s b{font-size:26px}.s span{font-size:12px}.grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.plate{min-height:92px}.plate b{font-size:23px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<canvas id="fx"></canvas>
 <header class="top"><div class="wrap hd"><h1>จองสถานการณ์</h1><div class="hr"><span id="mode" class="chip"></span><button class="btn" id="admBtn">ผู้ดูแล</button></div></div></header>
 <main class="wrap">
   <div class="stats">
@@ -174,7 +176,7 @@ const api={
   async resetAll(){if(!rem){const d=lget();d.bk={};lset(d)}else{const d=await api.load();await Promise.all(Object.keys(d.bk).filter(k=>d.bk[k]).map(k=>api.unbook(k)))}}
 };
 let S=norm(null),sig='',cur=null,pop=null,busy=0,isAdmin=sessionStorage.getItem('pb-admin')==='1',tt;
-let wasAllBooked=false,audioUnlocked=false;
+let wasAllBooked=false,audioUnlocked=false,audioCtx=null,prevBkKeys=null;
 const dlg=$('#dlg');
 const setS=d=>{S=d;sig=JSON.stringify(d)};
 const pad=id=>String(id).padStart(Math.max(2,String(S.count).length),'0');
@@ -182,7 +184,15 @@ const clip=t=>{t=(t||'').split('\n')[0];return t.length>CFG.previewChars?t.slice
 function toast(m,t){const e=$('#toast');e.textContent=m;e.className='show '+(t||'');clearTimeout(tt);tt=setTimeout(()=>e.className='',3200)}
 function num(s,v){const e=$(s);if(e.textContent!=v){e.textContent=v;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
 
+function getAudioCtx(){
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx)return null;
+  if(!audioCtx)audioCtx=new AudioCtx();
+  if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
 function unlockAudio(){
+  getAudioCtx();
   if(audioUnlocked)return;
   audioUnlocked=true;
   if('speechSynthesis' in window){
@@ -191,58 +201,150 @@ function unlockAudio(){
     try{speechSynthesis.speak(warm)}catch{}
   }
 }
-function playChime(){
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx)return;
+function playCheerAndFireworksSound(){
+  const ctx=getAudioCtx();
+  if(!ctx)return;
   try{
-    const ctx=new AudioCtx();
-    const notes=[523.25,659.25,783.99,1046.5];
+    // เสียงพลุ/ปรบมือจำลองด้วย Filtered Noise
+    const dur=1.4,len=Math.floor(ctx.sampleRate*dur);
+    const buf=ctx.createBuffer(1,len,ctx.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<len;i++){
+      const env=Math.pow(1-i/len,0.75)*(0.65+0.35*Math.sin(i*0.025));
+      data[i]=(Math.random()*2-1)*env;
+    }
+    const noise=ctx.createBufferSource();
+    noise.buffer=buf;
+    const filter=ctx.createBiquadFilter();
+    filter.type='bandpass';
+    filter.frequency.setValueAtTime(1100,ctx.currentTime);
+    filter.Q.setValueAtTime(0.8,ctx.currentTime);
+    const gNoise=ctx.createGain();
+    gNoise.gain.setValueAtTime(0.001,ctx.currentTime);
+    gNoise.gain.exponentialRampToValueAtTime(0.28,ctx.currentTime+0.08);
+    gNoise.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);
+    noise.connect(filter);filter.connect(gNoise);gNoise.connect(ctx.destination);
+    noise.start();noise.stop(ctx.currentTime+dur);
+
+    // เสียงจิงเกิลฉลอง + เฮ
+    const notes=[523.25,659.25,783.99,1046.5,1318.5];
     notes.forEach((freq,idx)=>{
       const osc=ctx.createOscillator();
       const gain=ctx.createGain();
       osc.type='triangle';
-      const t0=ctx.currentTime+idx*0.09;
+      const t0=ctx.currentTime+idx*0.08;
       osc.frequency.setValueAtTime(freq,t0);
       gain.gain.setValueAtTime(0.001,t0);
       gain.gain.exponentialRampToValueAtTime(0.18,t0+0.02);
       gain.gain.exponentialRampToValueAtTime(0.001,t0+0.32);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0+0.34);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start(t0);osc.stop(t0+0.35);
     });
   }catch{}
 }
-function playSoldOutSound(){
-  playChime();
-  if(CFG.soldOutAudioUrl){
-    const audio=new Audio(CFG.soldOutAudioUrl);
-    audio.play().catch(()=>speakSoldOut());
-    return;
-  }
-  speakSoldOut();
-}
-function speakSoldOut(){
-  if(!('speechSynthesis' in window))return;
+function playFireworkPop(){
+  const ctx=getAudioCtx();
+  if(!ctx)return;
   try{
-    speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(CFG.soldOutSpeech);
+    const now=ctx.currentTime;
+    const osc=ctx.createOscillator();
+    const g=ctx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(180+Math.random()*80,now);
+    osc.frequency.exponentialRampToValueAtTime(45,now+0.18);
+    g.gain.setValueAtTime(0.25,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.2);
+    osc.connect(g);g.connect(ctx.destination);
+    osc.start(now);osc.stop(now+0.22);
+  }catch{}
+}
+function speakText(text,onEnd){
+  if(!('speechSynthesis' in window)){if(onEnd)onEnd();return}
+  try{
+    const u=new SpeechSynthesisUtterance(text);
     u.lang='th-TH';
-    u.rate=1.08;
-    u.pitch=1.18;
+    u.rate=1.05;
+    u.pitch=1.12;
     const voices=speechSynthesis.getVoices();
     const thVoice=voices.find(v=>/th/i.test(v.lang));
     if(thVoice)u.voice=thVoice;
+    if(onEnd)u.onend=onEnd;
     speechSynthesis.speak(u);
-  }catch{}
+  }catch{if(onEnd)onEnd()}
+}
+function announceBooker(name){
+  const clean=(name||'').trim()||'ไม่ระบุชื่อ';
+  speakText(`กลุ่ม ${clean} จองเรียบร้อย`);
+}
+function playSoldOutSound(){
+  playCheerAndFireworksSound();
+  launchFireworks(5);
+  if(CFG.soldOutAudioUrl){
+    const audio=new Audio(CFG.soldOutAudioUrl);
+    audio.play().catch(()=>speakText(`เฮ้! ${CFG.soldOutSpeech}`));
+    return;
+  }
+  speakText(`เฮ้! ${CFG.soldOutSpeech}`);
 }
 function checkSoldOutTransition(bookedCount,totalCount){
   const allBooked=totalCount>0&&bookedCount>=totalCount;
   if(allBooked&&!wasAllBooked){
-    toast('🎉 จองครบทุกแผ่นป้ายแล้ว! ขายหมดแล้วจ้า','err');
+    toast('🎉 เฮ้! จองครบทุกแผ่นป้ายแล้ว ขายหมดแล้วจ้า','err');
     playSoldOutSound();
   }
   wasAllBooked=allBooked;
+}
+
+// เอฟเฟกต์พลุบนหน้าจอ
+const fxCanvas=$('#fx'),fxCtx=fxCanvas.getContext('2d');
+let particles=[],fxAnim=null;
+function resizeFx(){fxCanvas.width=innerWidth;fxCanvas.height=innerHeight}
+addEventListener('resize',resizeFx);resizeFx();
+function launchFireworks(bursts=3){
+  const colors=['#ff595e','#ffca3a','#8ac926','#1982c4','#6a4c93','#ffffff','#ff924c'];
+  for(let b=0;b<bursts;b++){
+    setTimeout(()=>{
+      const cx=innerWidth*(0.2+Math.random()*0.6);
+      const cy=innerHeight*(0.15+Math.random()*0.4);
+      const color=colors[b%colors.length];
+      playFireworkPop();
+      for(let i=0;i<36;i++){
+        const ang=(Math.PI*2*i)/36+Math.random()*0.12;
+        const spd=2.2+Math.random()*4.8;
+        particles.push({x:cx,y:cy,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,life:1,decay:0.015+Math.random()*0.015,color,size:2.5+Math.random()*2.5});
+      }
+      if(!fxAnim)animateFx();
+    },b*240);
+  }
+}
+function animateFx(){
+  fxCtx.clearRect(0,0,fxCanvas.width,fxCanvas.height);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.06;p.vx*=0.985;p.life-=p.decay;
+    fxCtx.globalAlpha=Math.max(0,p.life);
+    fxCtx.fillStyle=p.color;
+    fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();
+  }
+  fxCtx.globalAlpha=1;
+  if(particles.length)fxAnim=requestAnimationFrame(animateFx);
+  else{fxAnim=null;fxCtx.clearRect(0,0,fxCanvas.width,fxCanvas.height)}
+}
+
+function handleBookingAnnouncements(d){
+  const curKeys=Object.keys(d.bk).filter(k=>d.bk[k]);
+  if(prevBkKeys!==null){
+    const newlyBooked=curKeys.filter(k=>!prevBkKeys.includes(k));
+    if(newlyBooked.length){
+      newlyBooked.forEach(k=>{
+        const entry=d.bk[k];
+        announceBooker(entry&&entry.by);
+      });
+      launchFireworks(2);
+      playCheerAndFireworksSound();
+    }
+  }
+  prevBkKeys=curKeys;
 }
 
 function render(){
@@ -282,15 +384,24 @@ async function book(id){
   S.bk[id]={by,at:Date.now()};pop=id;render();
   try{
     const ok=await api.book(id,by);
-    setS(await api.load());
-    ok?toast(`จองแผ่นป้ายหมายเลข ${pad(id)} เรียบร้อยแล้ว`):toast(`แผ่นป้ายหมายเลข ${pad(id)} ถูกจองไปก่อนหน้านี้แล้ว`,'err');
+    const latest=await api.load();
+    setS(latest);
+    if(ok){
+      toast(`จองแผ่นป้ายหมายเลข ${pad(id)} เรียบร้อยแล้ว`);
+      prevBkKeys=Object.keys(latest.bk).filter(k=>latest.bk[k]);
+      playCheerAndFireworksSound();
+      launchFireworks(3);
+      announceBooker(by);
+    }else{
+      toast(`แผ่นป้ายหมายเลข ${pad(id)} ถูกจองไปก่อนหน้านี้แล้ว`,'err');
+    }
   }catch{delete S.bk[id];toast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ จองไม่สำเร็จ กรุณาลองใหม่','err')}
   busy--;render();
 }
 async function run(fn,msg){
   unlockAudio();
   busy++;if(dlg.open)dlg.close();
-  try{await fn();setS(await api.load());toast(msg)}catch{toast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่','err')}
+  try{await fn();const d=await api.load();setS(d);prevBkKeys=Object.keys(d.bk).filter(k=>d.bk[k]);toast(msg)}catch{toast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่','err')}
   busy--;render();
 }
 function save(id){
@@ -353,7 +464,9 @@ async function refresh(){
     const d=await api.load(),s=JSON.stringify(d);
     $('#mode').classList.remove('err');
     if(s===sig||busy)return;
-    const old=S;setS(d);render();
+    const old=S;setS(d);
+    handleBookingAnnouncements(d);
+    render();
     if(dlg.open&&cur&&(JSON.stringify(old.bk[cur])!==JSON.stringify(d.bk[cur])||old.msgs[cur]!==d.msgs[cur]||old.titles[cur]!==d.titles[cur]))drawModal();
   }catch{$('#mode').classList.add('err')}
 }
