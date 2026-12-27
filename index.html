@@ -391,7 +391,7 @@ async function book(id){
       prevBkKeys=Object.keys(latest.bk).filter(k=>latest.bk[k]);
       playCheerAndFireworksSound();
       launchFireworks(3);
-      announceBooker(by);
+      speakText('จองเรียบร้อยแล้วค่ะ');
     }else{
       toast(`แผ่นป้ายหมายเลข ${pad(id)} ถูกจองไปก่อนหน้านี้แล้ว`,'err');
     }
