@@ -87,7 +87,7 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
     <div class="s r"><span>จองแล้ว</span><b id="nBk">0</b></div>
     <div class="s g"><span>ยังว่าง</span><b id="nOk">0</b></div>
   </div>
-  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ยังไม่ถูกจอง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็มและจอง</span></div>
+  <div class="lg"><span><i style="background:var(--ok)"></i>สีเขียว = ยังไม่ถูกจอง</span><span><i style="background:var(--bk)"></i>สีแดง = จองแล้ว</span><span>คลิกแผ่นป้ายเพื่อดูข้อความเต็ม จอง หรือยกเลิกการจอง</span></div>
   <section id="adm" class="card" hidden>
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button><button class="btn warn" id="delLast">ลบป้ายสุดท้าย</button></div>
@@ -410,10 +410,10 @@ function drawModal(){
   let h=`<div class="mh"><h2>แผ่นป้ายหมายเลข ${pad(id)}</h2><span class="badge ${k?'bk':'ok'}">${esc(badgeText)}</span></div>
   ${t?`<p style="margin:10px 0 6px;font-weight:700">${esc(t)}</p>`:''}
   <p class="full">${m?esc(m):'<i>ยังไม่มีข้อความบนแผ่นป้ายนี้</i>'}</p>`;
-  if(k)h+=`<p class="note">จองแล้ว${k.by?' โดย '+esc(k.by):''} เมื่อ ${new Date(k.at).toLocaleString('th-TH')}<br>แผ่นป้ายนี้ไม่สามารถจองซ้ำได้</p>`;
+  if(k)h+=`<p class="note">จองแล้ว${k.by?' โดย '+esc(k.by):''} เมื่อ ${new Date(k.at).toLocaleString('th-TH')}<br>สามารถกดยกเลิกการจองได้หากต้องการเปลี่ยนป้าย</p>`;
   else h+=`<label>ชื่อผู้จอง (ไม่บังคับ)<input id="who" maxlength="40" value="${esc(localStorage.getItem('pb-who')||'')}"></label>`;
-  h+=`<div class="acts"><button class="btn" data-a="close">ปิด</button>${k?'':'<button class="btn go" data-a="book">จองแผ่นป้ายนี้</button>'}</div>`;
-  if(isAdmin)h+=`<hr><label>ชื่อสถานการณ์ (แสดงบนหน้าป้าย)<input id="stTitle" maxlength="60" placeholder="เช่น สถานการณ์ที่ 1: ลูกค้าไม่พอใจ" value="${esc(t)}"></label><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึก</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':''}<button class="btn warn" data-a="delPlate">ลบป้ายสถานการณ์</button></div>`;
+  h+=`<div class="acts"><button class="btn" data-a="close">ปิด</button>${k?'<button class="btn warn" data-a="unbook">ยกเลิกการจอง</button>':'<button class="btn go" data-a="book">จองแผ่นป้ายนี้</button>'}</div>`;
+  if(isAdmin)h+=`<hr><label>ชื่อสถานการณ์ (แสดงบนหน้าป้าย)<input id="stTitle" maxlength="60" placeholder="เช่น สถานการณ์ที่ 1: ลูกค้าไม่พอใจ" value="${esc(t)}"></label><label>แก้ไขข้อความบนแผ่นป้าย (สูงสุด ${CFG.maxWords} คำ)<textarea id="msg" rows="5">${esc(m)}</textarea></label><div class="cnt" id="wc"></div><div class="acts"><button class="btn" data-a="save">บันทึก</button><button class="btn warn" data-a="delPlate">ลบป้ายสถานการณ์</button></div>`;
   put(h);if(isAdmin)updCnt();
 }
 function updCnt(){const w=words($('#msg').value),c=$('#wc');c.textContent=`${w} / ${CFG.maxWords} คำ`;c.className='cnt'+(w>CFG.maxWords?' over':'')}
@@ -460,7 +460,7 @@ dlg.onclick=e=>{
   if(a==='close')dlg.close();
   else if(a==='book')book(id);
   else if(a==='save')save(id);
-  else if(a==='unbook'){if(confirm(`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)}?`))run(()=>api.unbook(id),`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)} แล้ว`)}
+  else if(a==='unbook'){if(confirm(`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)} เพื่อเปลี่ยนป้าย?`))run(()=>api.unbook(id),`ยกเลิกการจองแผ่นป้ายหมายเลข ${pad(id)} แล้ว สามารถเลือกจองป้ายใหม่ได้`)}
   else if(a==='delPlate'){
     const msg=S.count===1
       ?`ลบเนื้อหาและการจองของแผ่นป้ายหมายเลข ${pad(id)} (เหลือป้ายสุดท้าย 1 ใบ)?`
