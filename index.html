@@ -92,7 +92,7 @@ hr{border:0;border-top:1px solid var(--bd);margin:18px 0 4px}
     <h3>ตั้งค่าโดยผู้ดูแล</h3>
     <div class="row"><label>จำนวนแผ่นป้าย (1–500)<input id="nPl" type="number" min="1" max="500"></label><button class="btn go" id="applyCnt">ตั้งค่าจำนวน</button><button class="btn warn" id="delLast">ลบป้ายสุดท้าย</button></div>
     <label>ใส่ข้อความหลายแผ่นพร้อมกัน (1 บรรทัด = 1 แผ่น เริ่มที่หมายเลข 001 และจะแทนที่ข้อความเดิมทั้งหมด)<textarea id="bulk" rows="4"></textarea></label>
-    <div class="row"><button class="btn go" id="bulkBtn">นำเข้าข้อความ</button><button class="btn warn" id="resetAll">ล้างการจองทั้งหมด</button><button class="btn" id="logout">ออกจากโหมดผู้ดูแล</button></div>
+    <div class="row"><button class="btn go" id="bulkBtn">นำเข้าข้อความ</button><button class="btn" id="testAudioBtn">ทดสอบเสียงเอฟเฟกต์+พูด</button><button class="btn warn" id="resetAll">ล้างการจองทั้งหมด</button><button class="btn" id="logout">ออกจากโหมดผู้ดูแล</button></div>
     <div class="note">คลิกแผ่นป้ายใดก็ได้เพื่อใส่ชื่อสถานการณ์ แก้ข้อความเฉพาะแผ่น ยกเลิกการจอง หรือลบป้ายสถานการณ์</div>
   </section>
   <div id="grid" class="grid"></div>
@@ -213,10 +213,25 @@ function unlockAudio(){
     }catch{}
   }
 }
-function playCheerAndFireworksSound(){
+async function ensureAudioReady(){
   const ctx=getAudioCtx();
-  if(!ctx)return;
+  if(!ctx)return null;
+  if(ctx.state==='suspended'){
+    try{await ctx.resume()}catch{}
+  }
+  return ctx.state==='running'?ctx:ctx;
+}
+function playFallbackFxAudio(){
   try{
+    const a=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+    a.volume=0.01;a.play().catch(()=>{});
+  }catch{}
+}
+async function playCheerAndFireworksSound(){
+  const ctx=await ensureAudioReady();
+  if(!ctx){playFallbackFxAudio();return}
+  try{
+    const now=ctx.currentTime;
     const dur=1.4,len=Math.floor(ctx.sampleRate*dur);
     const buf=ctx.createBuffer(1,len,ctx.sampleRate);
     const data=buf.getChannelData(0);
@@ -228,21 +243,21 @@ function playCheerAndFireworksSound(){
     noise.buffer=buf;
     const filter=ctx.createBiquadFilter();
     filter.type='bandpass';
-    filter.frequency.setValueAtTime(1100,ctx.currentTime);
-    filter.Q.setValueAtTime(0.8,ctx.currentTime);
+    filter.frequency.setValueAtTime(1100,now);
+    filter.Q.setValueAtTime(0.8,now);
     const gNoise=ctx.createGain();
-    gNoise.gain.setValueAtTime(0.001,ctx.currentTime);
-    gNoise.gain.exponentialRampToValueAtTime(0.28,ctx.currentTime+0.08);
-    gNoise.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);
+    gNoise.gain.setValueAtTime(0.001,now);
+    gNoise.gain.exponentialRampToValueAtTime(0.28,now+0.08);
+    gNoise.gain.exponentialRampToValueAtTime(0.001,now+dur);
     noise.connect(filter);filter.connect(gNoise);gNoise.connect(ctx.destination);
-    noise.start();noise.stop(ctx.currentTime+dur);
+    noise.start(now);noise.stop(now+dur);
 
     const notes=[523.25,659.25,783.99,1046.5,1318.5];
     notes.forEach((freq,idx)=>{
       const osc=ctx.createOscillator();
       const gain=ctx.createGain();
       osc.type='triangle';
-      const t0=ctx.currentTime+idx*0.08;
+      const t0=now+idx*0.08;
       osc.frequency.setValueAtTime(freq,t0);
       gain.gain.setValueAtTime(0.001,t0);
       gain.gain.exponentialRampToValueAtTime(0.18,t0+0.02);
@@ -252,8 +267,8 @@ function playCheerAndFireworksSound(){
     });
   }catch{}
 }
-function playFireworkPop(){
-  const ctx=getAudioCtx();
+async function playFireworkPop(){
+  const ctx=await ensureAudioReady();
   if(!ctx)return;
   try{
     const now=ctx.currentTime;
@@ -423,7 +438,6 @@ async function book(id){
   const by=($('#who')?.value||'').trim();localStorage.setItem('pb-who',by);
   dlg.close();busy++;
   S.bk[id]={by,at:Date.now()};pop=id;
-  // พูดและเล่นเสียงทันทีตอนกด (อยู่ใน user gesture เพื่อให้มือถือ/เบราว์เซอร์ยอมเล่นเสียงพูดแน่นอน)
   playCheerAndFireworksSound();
   launchFireworks(3);
   speakText('จองเรียบร้อยแล้วค่ะ');
@@ -501,6 +515,7 @@ $('#bulkBtn').onclick=()=>{
   run(()=>api.setMsgs(o),`นำเข้าข้อความ ${Object.keys(o).length} แผ่นแล้ว`);
 };
 $('#resetAll').onclick=()=>{if(confirm('ล้างการจองทั้งหมดและเปิดให้จองใหม่?'))run(()=>api.resetAll(),'ล้างการจองทั้งหมดแล้ว')};
+$('#testAudioBtn').onclick=async()=>{unlockAudio();await ensureAudioReady();playCheerAndFireworksSound();launchFireworks(2);speakText('ทดสอบเสียงเอฟเฟกต์และเสียงพูดเรียบร้อยแล้วค่ะ')};
 async function refresh(){
   if(busy)return;
   try{
@@ -517,7 +532,8 @@ $('#mode').textContent=rem?'🌐 ออนไลน์ · ใช้ร่วม�
 $('#mode').title=rem?'ข้อมูลถูกเก็บบน Firebase':'ตั้งค่า firebaseUrl เพื่อให้ผู้ใช้เครื่องอื่นเห็นสถานะการจองด้วย';
 refresh();setInterval(refresh,CFG.poll);
 addEventListener('storage',refresh);addEventListener('focus',refresh);
-addEventListener('pointerdown',unlockAudio,{once:true});
+addEventListener('pointerdown',()=>{unlockAudio();ensureAudioReady()});
+addEventListener('keydown',()=>{unlockAudio();ensureAudioReady()});
 addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
 let lastTap=0;
