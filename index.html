@@ -436,12 +436,13 @@ function openLogin(){cur=null;put(`<h2>เข้าสู่โหมดผู�
 async function book(id){
   unlockAudio();
   const by=($('#who')?.value||'').trim();localStorage.setItem('pb-who',by);
-  dlg.close();busy++;
+  busy++;
   S.bk[id]={by,at:Date.now()};pop=id;
   playCheerAndFireworksSound();
   launchFireworks(3);
   speakText('จองเรียบร้อยแล้วค่ะ');
   render();
+  if(dlg.open&&cur===id)drawModal();
   try{
     const ok=await api.book(id,by);
     const latest=await api.load();
@@ -454,6 +455,7 @@ async function book(id){
     }
   }catch{delete S.bk[id];toast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ จองไม่สำเร็จ กรุณาลองใหม่','err')}
   busy--;render();
+  if(dlg.open&&cur===id)drawModal();
 }
 async function run(fn,msg){
   unlockAudio();
